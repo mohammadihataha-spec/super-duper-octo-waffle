@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>آخرین فرار - نسخه سوم</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:#101b38;color:#fff;font-family:Tahoma,Arial,sans-serif;display:flex;justify-content:center;align-items:center;padding:14px}
+.app{width:min(760px,100%);background:#172544;border:2px solid #536487;border-radius:20px;padding:16px;box-shadow:0 15px 50px #0007}
+h1{text-align:center;margin:3px 0 12px}.status{text-align:center;color:#ffdc57;min-height:25px;font-size:14px}
+.panel{background:#101b38;border:1px solid #536487;border-radius:15px;padding:14px;min-height:310px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:12px;position:relative;overflow:hidden}
+button{border:0;border-radius:12px;padding:12px 18px;font-size:16px;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.35;cursor:not-allowed}.yellow{background:#ffd329;color:#17213a}.blue{background:#293b60;color:white;border:1px solid #607399}
+.hidden{display:none!important}canvas{width:100%;height:auto;max-width:680px;background:#192744;border:2px solid #a5afc3;border-radius:9px;touch-action:none}
+.controls{display:flex;flex-direction:column;align-items:center;gap:8px;margin-top:12px}.line{display:flex;gap:8px}.controls button{min-width:62px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin-top:9px}.actions button{flex:1;min-width:120px}
+.small{color:#cbd5e1;font-size:13px;text-align:center}#message{text-align:center;min-height:24px;font-size:14px;color:#e5e7eb}
+#dodge{position:relative;min-height:340px}
+#dodgeBtn{position:absolute;left:50%;top:58%;transform:translate(-50%,-50%);transition:left .16s ease,top .16s ease;z-index:2;white-space:nowrap;box-shadow:0 5px 16px #0007}
+#dodge .instructions{position:absolute;top:20px;left:8px;right:8px}
+#dodge .counter{position:absolute;top:105px;left:0;right:0}
+</style>
+</head>
+<body>
+<main class="app">
+<h1>👹 آخرین فرار</h1>
+<div class="status" id="status">آماده‌ای؟</div>
+<section class="panel" id="home">
+<div style="font-size:64px">🏚️</div><h2>آخرین فرار</h2>
+<p class="small">دکمه شروع را بزن و آماده فرار شو!</p>
+<button class="yellow" id="start">▶ شروع</button>
+</section>
+<section class="panel hidden" id="dodge">
+<div class="instructions"><h2>😅 دکمه را پیدا کن!</h2><p class="small">دکمه جاخالی هر بار به گوشه دیگری می‌رود. پنج بار پیدایش کن و بزن!</p></div>
+<div class="counter"><div style="font-size:28px;color:#ffdc57;font-weight:bold"><span id="count">0</span> / 5</div></div>
+<button class="yellow" id="dodgeBtn">😅 جاخالی!</button>
+</section>
+<section class="panel hidden" id="game">
+<canvas id="canvas" width="680" height="420" aria-label="بازی دوبعدی"></canvas>
+<div id="message">هیولا دنبالت است! وسیله نورانی را پیدا کن.</div>
+<div class="actions">
+<button class="yellow" id="pickup" disabled>برداشتن وسیله</button>
+<button style="background:#9e3e49;color:white" id="use" disabled>استفاده از وسیله</button>
+<button class="blue" id="key" disabled>برداشتن کلید مخفی</button>
+<button class="blue" id="open" disabled>باز کردن در</button>
+</div>
+<div class="small" id="inventory">وسایل: خالی</div>
+</section>
+<section class="panel hidden" id="ending">
+<div style="font-size:65px">🖐️</div><h2>دست مرموز از سقف پایین آمد!</h2>
+<p class="small">دست تو را بلند کرد و داخل یک تابوت جادویی و آرام گذاشت...</p>
+<div style="font-size:60px">⚰️🌙</div><h2>پایان بازی</h2>
+<button class="yellow" id="again">🔄 بازی دوباره</button>
+</section>
+<div class="controls hidden" id="controls">
+<div class="small">حرکت شخصیت</div><button class="blue" data-dir="up">⬆️</button>
+<div class="line"><button class="blue" data-dir="left">⬅️</button><button class="blue" data-dir="down">⬇️</button><button class="blue" data-dir="right">➡️</button></div>
+<button class="yellow" id="run">🏃 دویدن</button>
+</div>
+<p class="small">با کلیدهای جهت‌دار یا دکمه‌های روی صفحه حرکت کن.</p>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const screens=['home','dodge','game','ending'];
+function show(name){screens.forEach(s=>$(s).classList.toggle('hidden',s!==name));$('controls').classList.toggle('hidden',name!=='game')}
+let count=0,x=75,y=340,mx=565,my=90,tool=false,monsterStunned=false,hiddenKey=false,doorOpen=false,keys={},fast=false,raf=0,gameOn=false,dodgeIndex=0;
+const canvas=$('canvas'),ctx=canvas.getContext('2d');
+const spots=[['12%','78%'],['78%','78%'],['78%','48%'],['15%','48%'],['50%','82%'],['50%','40%']];
+function moveDodgeButton(){
+ const s=spots[dodgeIndex%spots.length];$('dodgeBtn').style.left=s[0];$('dodgeBtn').style.top=s[1];dodgeIndex++;
+}
+function reset(){
+ cancelAnimationFrame(raf);count=0;x=75;y=340;mx=565;my=90;tool=false;monsterStunned=false;hiddenKey=false;doorOpen=false;keys={};fast=false;gameOn=false;dodgeIndex=0;
+ $('count').textContent='0';$('status').textContent='آماده‌ای؟';$('message').textContent='';$('inventory').textContent='وسایل: خالی';
+ $('pickup').disabled=true;$('use').disabled=true;$('key').disabled=true;$('open').disabled=true;
+ $('dodgeBtn').style.left='50%';$('dodgeBtn').style.top='58%';show('home');draw();
+}
+$('start').onclick=()=>{count=0;dodgeIndex=0;$('count').textContent='0';$('status').textContent='دکمه جاخالی را پیدا کن!';show('dodge');moveDodgeButton()};
+$('dodgeBtn').onclick=()=>{count++;$('count').textContent=count;if(count>=5){show('game');gameOn=true;$('status').textContent='هیولا پیدایت کرد!';$('message').textContent='هیولا دنبالت است! وسیله نورانی را پیدا کن.';loop()}else{moveDodgeButton();$('status').textContent='آفرین! دکمه جابه‌جا شد؛ پیداش کن!'}};
+$('again').onclick=reset;
+function person(px,py){ctx.save();ctx.translate(px,py);ctx.fillStyle='#f0c49c';ctx.beginPath();ctx.arc(0,-29,11,0,Math.PI*2);ctx.fill();ctx.lineCap='round';ctx.strokeStyle='#4ca7ee';ctx.lineWidth=11;ctx.beginPath();ctx.moveTo(0,-17);ctx.lineTo(0,13);ctx.stroke();ctx.strokeStyle='#e8edf7';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(0,13);ctx.lineTo(-13,33);ctx.moveTo(0,13);ctx.lineTo(13,33);ctx.moveTo(0,-8);ctx.lineTo(-14,4);ctx.moveTo(0,-8);ctx.lineTo(14,4);ctx.stroke();ctx.restore()}
+function draw(){
+ ctx.clearRect(0,0,680,420);ctx.fillStyle='#192744';ctx.fillRect(0,0,680,420);ctx.fillStyle='#273957';ctx.fillRect(20,20,640,380);ctx.strokeStyle='#a5afc3';ctx.lineWidth=7;ctx.strokeRect(20,20,640,380);
+ ctx.strokeStyle='#344966';ctx.lineWidth=1;for(let xx=40;xx<650;xx+=40){ctx.beginPath();ctx.moveTo(xx,25);ctx.lineTo(xx,395);ctx.stroke()}
+ ctx.fillStyle='#745b4b';ctx.fillRect(105,95,145,78);ctx.fillStyle='#d5d9e3';ctx.fillRect(113,103,129,62);ctx.fillStyle='#647da5';ctx.fillRect(117,137,121,28);ctx.fillStyle='white';ctx.font='13px Tahoma';ctx.fillText('تخت',160,87);
+ if(!hiddenKey){ctx.font='22px sans-serif';ctx.fillText('🔑',174,164)}
+ if(!tool){ctx.font='30px sans-serif';ctx.fillText('✨',335,330)}
+ ctx.fillStyle=doorOpen?'#e4c66b':'#704b37';ctx.fillRect(610,145,37,100);ctx.fillStyle='#f6d46a';ctx.beginPath();ctx.arc(638,195,3,0,Math.PI*2);ctx.fill();
+ if(!monsterStunned){ctx.font='43px sans-serif';ctx.fillText('👹',mx-22,my+16)}else{ctx.font='30px sans-serif';ctx.fillText('💫',mx-15,my-8)}
+ person(x,y);ctx.fillStyle='#fff';ctx.font='14px Tahoma';ctx.fillText('وسیله ✨  |  کلید 🔑 زیر تخت  |  خروج 🚪',35,385);
+}
+function updateActions(){
+ $('pickup').disabled=tool||Math.hypot(x-335,y-330)>58;
+ $('use').disabled=!tool||monsterStunned||Math.hypot(x-mx,y-my)>65;
+ $('key').disabled=hiddenKey||Math.hypot(x-185,y-175)>85;
+ $('open').disabled=!hiddenKey||doorOpen||Math.hypot(x-610,y-195)>85;
+ $('inventory').textContent='وسایل: '+(tool?'وسیله نورانی ':'')+(hiddenKey?'🔑 کلید':'')||'وسایل: خالی';
+}
+$('pickup').onclick=()=>{if(!tool&&Math.hypot(x-335,y-330)<58){tool=true;$('message').textContent='وسیله را برداشتی! به هیولا نزدیک شو.';draw();updateActions()}};
+$('use').onclick=()=>{if(tool&&!monsterStunned&&Math.hypot(x-mx,y-my)<65){monsterStunned=true;$('message').textContent='هیولا با نور جادویی شکست خورد!';draw();updateActions()}};
+$('key').onclick=()=>{if(!hiddenKey&&Math.hypot(x-185,y-175)<85){hiddenKey=true;$('message').textContent='کلید مخفی زیر تخت را پیدا کردی!';draw();updateActions()}};
+$('open').onclick=()=>{if(hiddenKey&&!doorOpen&&Math.hypot(x-610,y-195)<85){doorOpen=true;$('message').textContent='در باز شد! از در عبور کن.';draw();updateActions()}};
+function loop(){
+ if(!gameOn)return;let speed=fast?4.1:2.2;if(keys.left)x-=speed;if(keys.right)x+=speed;if(keys.up)y-=speed;if(keys.down)y+=speed;
+ x=Math.max(40,Math.min(635,x));y=Math.max(70,Math.min(370,y));
+ if(!monsterStunned){let dx=x-mx,dy=y-my,d=Math.hypot(dx,dy)||1;mx+=dx/d*.78;my+=dy/d*.78;if(Math.hypot(x-mx,y-my)<24){x=75;y=340;mx=565;my=90;$('message').textContent='هیولا نزدیک شد! دوباره فرار کن!'}}
+ if(doorOpen&&x>590&&y>145&&y<250){gameOn=false;show('ending');$('status').textContent='پایان بازی';return}
+ draw();updateActions();raf=requestAnimationFrame(loop);
+}
+document.querySelectorAll('[data-dir]').forEach(b=>{let d=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[d]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[d]=false))});
+$('run').addEventListener('pointerdown',()=>fast=true);['pointerup','pointerleave','pointercancel'].forEach(ev=>$('run').addEventListener(ev,()=>fast=false));
+window.addEventListener('keydown',e=>{let d={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.key];if(d&&gameOn){e.preventDefault();keys[d]=true}if(e.key==='Shift')fast=true});
+window.addEventListener('keyup',e=>{let d={ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down'}[e.key];if(d)keys[d]=false;if(e.key==='Shift')fast=false});
+reset();
+</script>
+</body></html>
